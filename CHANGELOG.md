@@ -4,7 +4,7 @@ What changed in agd-action. The next version's changes are collected here; each 
 
 Version numbers follow agd's: a new agd patch release makes a patch release of the action, a minor one a minor release. A new agd major version, or a renamed or removed input or output, makes a major release.
 
-## 1.0.2 (unreleased)
+## 1.0.2 (2026-11-30)
 
 - Runs [agd 0.5.3](https://github.com/Zejnilovic/agd/releases/tag/v0.5.3).
 

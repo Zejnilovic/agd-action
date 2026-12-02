@@ -89,6 +89,8 @@ Make `approve` the required check then, so a pull request waits for the approval
 
 ## Inputs
 
+[Run agd in CI](https://zejnilovic.github.io/agd/guides/ci/) has these with every check agd offers, side by side.
+
 | Input | Default | What it does |
 | --- | --- | --- |
 | `mode` | `pull-request` | `pull-request` updates and opens or updates the pull request. `check` only sets the `due` output. `verify` runs `agd verify` and annotates what it finds. |

@@ -4,6 +4,10 @@ What changed in agd-action. The next version's changes are collected here; each 
 
 Version numbers follow agd's: a new agd patch release makes a patch release of the action, a minor one a minor release. A new agd major version, or a renamed or removed input or output, makes a major release.
 
+## 1.1.0 (unreleased)
+
+- `mode: verify` runs `agd verify` on a pull request and shows each problem as an annotation on its file and line: kit text edited by hand, a lock edited to match, a deleted file, and, compared with the pull request's base, a changed `## This project` section, `.agd-ignore` or source. Inputs `base` (default: the pull request's base), `strict` and `fail`; output `tampered`. The README shows the workflow and the CODEOWNERS that make a person review the agentic setup. Needs agd 0.5.4, which agd's release pins here. (#1)
+
 ## 1.0.2 (2026-11-30)
 
 - Runs [agd 0.5.3](https://github.com/Zejnilovic/agd/releases/tag/v0.5.3).

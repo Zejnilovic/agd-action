@@ -87,10 +87,17 @@ jobs:
         uses: Zejnilovic/agd-action@v1
         with:
           mode: check
+      - name: Verify mode
+        id: verify
+        uses: Zejnilovic/agd-action@v1
+        with:
+          mode: verify
       - name: Outputs
         env:
           DUE: ${{ steps.check.outputs.due }}
+          TAMPERED: ${{ steps.verify.outputs.tampered }}
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           [ "$DUE" = false ] || { echo "::error::Expected nothing due, got due=$DUE"; exit 1; }
+          [ "$TAMPERED" = false ] || { echo "::error::Expected nothing tampered, got tampered=$TAMPERED"; exit 1; }
           echo "agd-action $VERSION from @v1 runs $(agd --version)."

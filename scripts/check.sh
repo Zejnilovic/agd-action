@@ -4,7 +4,7 @@ set -euo pipefail
 
 case "${MODE:-}" in
   pull-request | check) ;;
-  *) echo "::error::mode must be pull-request or check, not '${MODE:-}'."; exit 1 ;;
+  *) echo "::error::mode must be pull-request, check or verify, not '${MODE:-}'."; exit 1 ;;
 esac
 
 code=0

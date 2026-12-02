@@ -54,6 +54,10 @@ esac
 # agd status --check exits with $FAKE/status (default 1); agd update changes the project as an update would.
 FAKE_AGD = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE/agd.log"
+if [ "$1" = verify ]; then
+  cat "$FAKE/verify.txt" 2>/dev/null
+  exit "$(cat "$FAKE/verify-status" 2>/dev/null || echo 0)"
+fi
 case "$1 $2" in
   "status --check") echo "agentic-defaults 1.1.0 is out"; exit "$(cat "$FAKE/status" 2>/dev/null || echo 1)" ;;
 esac
@@ -120,8 +124,8 @@ class ContractTest(unittest.TestCase):
         text = (REPO / "action.yml").read_text()
         section = lambda name: re.search(rf"^{name}:\n((?:  .*\n|\n)*)", text, re.M).group(1)
         names = lambda block: re.findall(r"^  ([a-z-]+):", block, re.M)
-        self.assertEqual(names(section("inputs")), ["mode", "branch", "token"])
-        self.assertEqual(names(section("outputs")), ["due", "pr-number", "pr-url"])
+        self.assertEqual(names(section("inputs")), ["mode", "branch", "token", "base", "strict", "fail"])
+        self.assertEqual(names(section("outputs")), ["due", "pr-number", "pr-url", "tampered"])
         self.assertIn("using: composite", text)
 
     def test_inputs_reach_scripts_only_through_env(self):
@@ -193,7 +197,108 @@ class CheckTest(ScriptCase):
         self.env["MODE"] = "push"
         result = self.script("check.sh")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("::error::mode must be pull-request or check, not 'push'.", result.stdout)
+        self.assertIn("::error::mode must be pull-request, check or verify, not 'push'.", result.stdout)
+        self.assertEqual(self.log("agd"), [])
+
+
+class VerifyTest(ScriptCase):
+    PROBLEMS = (
+        "warning ignore  .agd-ignore:1 .agd-ignore changed since main: agd verify skips the files it lists\n"
+        "error   kit     .claude/agents/reviewer.md:44 kit text differs from agentic-defaults 0.6.0: agd diff shows how\n"
+        "error   deleted .agd.lock:54 .claude/skills/tdd/SKILL.md is missing: agd reset puts it back\n"
+        "warning section AGENTS.md the section changed, 100% of it\n"
+        "Checked 45 kit files: 2 errors, 2 warnings.\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.env.update({"MODE": "verify", "BASE": "", "STRICT": "false", "FAIL": "true",
+                         "GITHUB_STEP_SUMMARY": str(self.temp / "summary.md")})
+
+    def found(self, text, status):
+        (self.fake / "verify.txt").write_text(text)
+        (self.fake / "verify-status").write_text(str(status))
+
+    def git_project(self):
+        for args in (["git", "init", "-q", "-b", "main"], ["git", "commit", "-q", "--allow-empty", "-m", "base"]):
+            run(args, self.project)
+        return run(["git", "rev-parse", "HEAD"], self.project).stdout.strip()
+
+    def test_problems_become_annotations_and_fail_the_step(self):
+        self.found(self.PROBLEMS, 1)
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        annotations = [line for line in result.stdout.splitlines() if line.startswith("::")]
+        self.assertEqual(annotations, [
+            "::warning file=.agd-ignore,line=1,title=agd verify (ignore)::.agd-ignore changed since main: agd verify skips the files it lists",
+            "::error file=.claude/agents/reviewer.md,line=44,title=agd verify (kit)::kit text differs from agentic-defaults 0.6.0: agd diff shows how",
+            "::error file=.agd.lock,line=54,title=agd verify (deleted)::.claude/skills/tdd/SKILL.md is missing: agd reset puts it back",
+            "::warning file=AGENTS.md,title=agd verify (section)::the section changed, 100%25 of it",
+        ])
+        self.assertEqual(self.outputs(), {"tampered": "true"})
+        summary = (self.temp / "summary.md").read_text()
+        self.assertIn("- **error** `.claude/agents/reviewer.md:44` (kit): kit text differs", summary)
+        self.assertIn("Checked 45 kit files: 2 errors, 2 warnings.", summary)
+
+    def test_fail_false_keeps_the_step_green(self):
+        self.found(self.PROBLEMS, 1)
+        self.env["FAIL"] = "false"
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.outputs(), {"tampered": "true"})
+
+    def test_warnings_alone_pass_but_count_as_tampered(self):
+        self.found("warning section AGENTS.md:9 the section changed\nChecked 9 kit files: 0 errors, 1 warning.\n", 0)
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("::warning file=AGENTS.md,line=9,", result.stdout)
+        self.assertEqual(self.outputs(), {"tampered": "true"})
+
+    def test_nothing_found(self):
+        self.found("Checked 9 kit files: no problems.\n", 0)
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("::", result.stdout)
+        self.assertEqual(self.outputs(), {"tampered": "false"})
+        self.assertIn("Checked 9 kit files: no problems.", (self.temp / "summary.md").read_text())
+
+    def test_without_a_base_only_the_files_are_checked(self):
+        self.script("verify.sh")
+        self.assertEqual(self.log("agd"), ["verify"])
+
+    def test_base_and_strict_reach_agd(self):
+        base = self.git_project()
+        self.env.update({"BASE": base, "STRICT": "true"})
+        self.assertEqual(self.script("verify.sh").returncode, 0)
+        self.assertEqual(self.log("agd"), [f"verify --base {base} --strict"])
+
+    def test_a_base_the_checkout_lacks_is_fetched(self):
+        origin = pathlib.Path(self.tmp.name) / "origin"
+        origin.mkdir()
+        for args in (["git", "init", "-q", "-b", "main"], ["git", "commit", "-q", "--allow-empty", "-m", "base"]):
+            run(args, origin)
+        base = run(["git", "rev-parse", "HEAD"], origin).stdout.strip()
+        self.git_project()
+        run(["git", "remote", "add", "origin", str(origin)], self.project)
+        self.env["BASE"] = base
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(run(["git", "cat-file", "-t", base], self.project).stdout.strip(), "commit")
+        self.assertEqual(self.log("agd"), [f"verify --base {base}"])
+
+    def test_an_agd_error_fails_with_its_code(self):
+        self.found("", 2)
+        result = self.script("verify.sh")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.outputs(), {})
+
+    def test_a_wrong_strict_or_fail_fails_before_agd_runs(self):
+        for name in ("STRICT", "FAIL"):
+            with self.subTest(name):
+                self.env.update({"STRICT": "false", "FAIL": "true", name: "yes"})
+                result = self.script("verify.sh")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"::error::{name.lower()} must be true or false, not 'yes'.", result.stdout)
         self.assertEqual(self.log("agd"), [])
 
 

@@ -8,7 +8,7 @@ branding:
 
 inputs:
   mode:
-    description: "pull-request: update and open or update the pull request. check: only set the due output."
+    description: "pull-request: update and open or update the pull request. check: only set the due output. verify: run agd verify and annotate the problems."
     default: pull-request
   branch:
     description: The branch the update is committed to, and the pull request's head.
@@ -16,6 +16,15 @@ inputs:
   token:
     description: The token that commits and opens the pull request. A GitHub App's or a person's token makes your checks run on it.
     default: ${{ github.token }}
+  base:
+    description: "verify: the commit to compare with, so a changed This project section, ignore file or source counts. Empty checks only the files."
+    default: ${{ github.event.pull_request.base.sha }}
+  strict:
+    description: "verify: true makes those changes errors, not warnings."
+    default: "false"
+  fail:
+    description: "verify: false keeps the step green on an error, so a later step can use the tampered output."
+    default: "true"
 
 outputs:
   due:
@@ -27,6 +36,9 @@ outputs:
   pr-url:
     description: The URL of the pull request opened or updated, if any.
     value: ${{ steps.update.outputs.pr-url }}
+  tampered:
+    description: "verify: true when agd verify reported an error or a warning, else false."
+    value: ${{ steps.verify.outputs.tampered }}
 
 runs:
   using: composite
@@ -36,6 +48,7 @@ runs:
       run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
     - name: Check for a newer setup
       id: check
+      if: inputs.mode != 'verify'
       shell: bash
       env:
         MODE: ${{ inputs.mode }}
@@ -48,3 +61,12 @@ runs:
         BRANCH: ${{ inputs.branch }}
         GH_TOKEN: ${{ inputs.token }}
       run: bash "$GITHUB_ACTION_PATH/scripts/update.sh"
+    - name: Verify the agentic setup
+      id: verify
+      if: inputs.mode == 'verify'
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        STRICT: ${{ inputs.strict }}
+        FAIL: ${{ inputs.fail }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/verify.sh"

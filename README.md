@@ -32,13 +32,71 @@ Then, in **Settings → Actions → General**, under "Workflow permissions", tur
 
 The pull request's body is what `agd update` printed. Read it before you merge: the files are instructions for your agents. [Keep projects up to date automatically](https://zejnilovic.github.io/agd/guides/automatic-updates/) explains what the pull request shows and how to settle an `edited` file.
 
+## Check pull requests
+
+With `mode: verify`, the action runs `agd verify` on each pull request and shows what it finds on the changed lines: kit text edited by hand, a lock edited to match, a deleted file. Compared with the pull request's base, it also warns about a changed `## This project` section, `.agd-ignore` or source. Add `.github/workflows/agd-verify.yml`:
+
+```yaml
+name: Check the agentic setup
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Zejnilovic/agd-action@v1
+        with:
+          mode: verify
+```
+
+The action fetches the base when the checkout doesn't have it. The step fails on an error; `strict: true` fails it on a warning too.
+
+The check only reports. A pull request can change the workflow that runs it, so let GitHub require a review:
+
+1. In a ruleset or branch protection rule for your main branch, turn on **Require status checks to pass** and add `verify`.
+2. In `.github/CODEOWNERS`, name the people who review agent instructions for `.agd.lock`, `.agd-ignore`, the files agd manages and `.github/`, and turn on **Require review from Code Owners** in the same rule. [Check pull requests](https://zejnilovic.github.io/agd/guides/verify/#require-a-review) prints those lines.
+
+In a public repository, you can instead ask for an approval only when something was found: an [environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) with required reviewers, and **Prevent self-review** on. GitHub offers required reviewers on Free, Pro and Team plans only for public repositories.
+
+```yaml
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      tampered: ${{ steps.verify.outputs.tampered }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: verify
+        uses: Zejnilovic/agd-action@v1
+        with:
+          mode: verify
+          fail: false
+  approve:
+    needs: verify
+    if: needs.verify.outputs.tampered == 'true'
+    runs-on: ubuntu-latest
+    environment: agentic-setup
+    steps:
+      - run: echo "A reviewer approved the changes to the agentic setup."
+```
+
+Make `approve` the required check then, so a pull request waits for the approval; GitHub counts a skipped job as passed.
+
 ## Inputs
 
 | Input | Default | What it does |
 | --- | --- | --- |
-| `mode` | `pull-request` | `pull-request` updates and opens or updates the pull request. `check` only sets the `due` output. |
+| `mode` | `pull-request` | `pull-request` updates and opens or updates the pull request. `check` only sets the `due` output. `verify` runs `agd verify` and annotates what it finds. |
 | `branch` | `agd-update` | The branch the update is committed to. Each run replaces it. |
 | `token` | `github.token` | The token that commits and opens the pull request. |
+| `base` | the pull request's base | `verify`: the commit to compare with. Empty checks only the files, as on a push. |
+| `strict` | `false` | `verify`: `true` makes a changed section, ignore file or source an error, not a warning. |
+| `fail` | `true` | `verify`: `false` keeps the step green on an error, for a later job that uses `tampered`. |
 
 ## Outputs
 
@@ -47,6 +105,7 @@ The pull request's body is what `agd update` printed. Read it before you merge: 
 | `due` | `true` when `agd status --check` reports an update due, else `false`. A file your project edited that has a newer version counts, though the update leaves it alone. |
 | `pr-number` | The pull request opened or updated, if any. |
 | `pr-url` | Its URL. |
+| `tampered` | `verify`: `true` when `agd verify` reported an error or a warning, else `false`. |
 
 In `check` mode the action never fails because an update is due. To fail a job on it, add a step with `if: steps.<id>.outputs.due == 'true'`.
 

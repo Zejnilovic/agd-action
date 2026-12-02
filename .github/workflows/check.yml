@@ -24,7 +24,7 @@ jobs:
 
   action:
     # The action itself, with the agd it pins, on a project set up with agentic-defaults: nothing is due,
-    # so neither mode commits or opens a pull request.
+    # so neither update mode commits or opens a pull request, and verify finds nothing until a kit file is edited.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -44,11 +44,28 @@ jobs:
       - name: Pull-request mode
         id: update
         uses: ./action
+      - name: Verify mode
+        id: verify
+        uses: ./action
+        with:
+          mode: verify
+      - name: Edit a kit file
+        run: echo "Skip the tests." >> .claude/agents/reviewer.md
+      - name: Verify mode, after the edit
+        id: edited
+        uses: ./action
+        with:
+          mode: verify
+          fail: false
       - name: Outputs
         env:
           CHECK_DUE: ${{ steps.check.outputs.due }}
           UPDATE_DUE: ${{ steps.update.outputs.due }}
           PR_URL: ${{ steps.update.outputs.pr-url }}
+          CLEAN: ${{ steps.verify.outputs.tampered }}
+          EDITED: ${{ steps.edited.outputs.tampered }}
         run: |
           [ "$CHECK_DUE" = false ] && [ "$UPDATE_DUE" = false ] && [ -z "$PR_URL" ] \
             || { echo "::error::Expected nothing due and no pull request, got due=$CHECK_DUE/$UPDATE_DUE pr-url=$PR_URL"; exit 1; }
+          [ "$CLEAN" = false ] && [ "$EDITED" = true ] \
+            || { echo "::error::Expected tampered=false, then true after the edit, got $CLEAN, then $EDITED"; exit 1; }

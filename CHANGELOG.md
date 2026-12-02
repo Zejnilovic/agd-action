@@ -6,6 +6,7 @@ Version numbers follow agd's: a new agd patch release makes a patch release of t
 
 ## 1.1.0 (unreleased)
 
+- Runs [agd 0.5.4](https://github.com/Zejnilovic/agd/releases/tag/v0.5.4).
 - `mode: verify` runs `agd verify` on a pull request and shows each problem as an annotation on its file and line: kit text edited by hand, a lock edited to match, a deleted file, and, compared with the pull request's base, a changed `## This project` section, `.agd-ignore` or source. Inputs `base` (default: the pull request's base), `strict` and `fail`; output `tampered`. The README shows the workflow and the CODEOWNERS that make a person review the agentic setup. Needs agd 0.5.4, which agd's release pins here. (#1)
 
 ## 1.0.2 (2026-11-30)

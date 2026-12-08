@@ -266,6 +266,12 @@ class VerifyTest(ScriptCase):
         self.script("verify.sh")
         self.assertEqual(self.log("agd"), ["verify"])
 
+    def test_strict_without_a_base_is_left_out(self):
+        """--strict turns the base comparison's warnings into errors, and agd refuses it without --base."""
+        self.env["STRICT"] = "true"
+        self.assertEqual(self.script("verify.sh").returncode, 0)
+        self.assertEqual(self.log("agd"), ["verify"])
+
     def test_base_and_strict_reach_agd(self):
         base = self.git_project()
         self.env.update({"BASE": base, "STRICT": "true"})

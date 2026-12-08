@@ -8,6 +8,10 @@ Version numbers follow agd's: a new agd patch release makes a patch release of t
 
 - Runs [agd 0.5.5](https://github.com/Zejnilovic/agd/releases/tag/v0.5.5).
 
+## 1.1.1 (unreleased)
+
+- `mode: verify` passes `strict` to agd only when there is a base to compare with, since agd 0.5.5 refuses `--strict` without `--base`. On a push, `strict: true` did nothing before either.
+
 ## 1.1.0 (2026-12-02)
 
 - Runs [agd 0.5.4](https://github.com/Zejnilovic/agd/releases/tag/v0.5.4).

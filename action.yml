@@ -20,7 +20,7 @@ inputs:
     description: "verify: the commit to compare with, so a changed This project section, ignore file or source counts. Empty checks only the files."
     default: ${{ github.event.pull_request.base.sha }}
   strict:
-    description: "verify: true makes those changes errors, not warnings."
+    description: "verify: true makes those changes errors, not warnings. Without a base, it does nothing."
     default: "false"
   fail:
     description: "verify: false keeps the step green on an error, so a later step can use the tampered output."

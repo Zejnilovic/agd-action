@@ -18,8 +18,9 @@ if [ -n "${BASE:-}" ]; then
     || git fetch -q --no-tags --depth=1 origin "$BASE" \
     || echo "::warning::Can't fetch $BASE, the base to compare with: check out with fetch-depth: 0."
   args+=(--base "$BASE")
+  # --strict turns the comparison's warnings into errors, so agd takes it only with --base.
+  [ "$STRICT" = false ] || args+=(--strict)
 fi
-[ "$STRICT" = false ] || args+=(--strict)
 
 out=$RUNNER_TEMP/verify.txt
 code=0

@@ -97,7 +97,7 @@ Make `approve` the required check then, so a pull request waits for the approval
 | `branch` | `agd-update` | The branch the update is committed to. Each run replaces it. |
 | `token` | `github.token` | The token that commits and opens the pull request. |
 | `base` | the pull request's base | `verify`: the commit to compare with. Empty checks only the files, as on a push. |
-| `strict` | `false` | `verify`: `true` makes a changed section, ignore file or source an error, not a warning. |
+| `strict` | `false` | `verify`: `true` makes a changed section, ignore file or source an error, not a warning. Without a base there are no such changes, so it does nothing. |
 | `fail` | `true` | `verify`: `false` keeps the step green on an error, for a later job that uses `tampered`. |
 
 ## Outputs

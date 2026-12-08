@@ -4,13 +4,13 @@ What changed in agd-action. The next version's changes are collected here; each 
 
 Version numbers follow agd's: a new agd patch release makes a patch release of the action, a minor one a minor release. A new agd major version, or a renamed or removed input or output, makes a major release.
 
+## 1.1.2 (unreleased)
+
+- `mode: verify` passes `strict` to agd only when there is a base to compare with, since agd 0.5.6 refuses `--strict` without `--base`. On a push, `strict: true` did nothing before either.
+
 ## 1.1.1 (2026-12-08)
 
 - Runs [agd 0.5.5](https://github.com/Zejnilovic/agd/releases/tag/v0.5.5).
-
-## 1.1.1 (unreleased)
-
-- `mode: verify` passes `strict` to agd only when there is a base to compare with, since agd 0.5.5 refuses `--strict` without `--base`. On a push, `strict: true` did nothing before either.
 
 ## 1.1.0 (2026-12-02)
 
